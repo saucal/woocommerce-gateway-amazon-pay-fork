@@ -27,11 +27,19 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 	public function order_actions() {
 		check_ajax_referer( 'amazon_order_action', 'security' );
 
+		if ( ! current_user_can( 'edit_shop_orders' ) ) {
+			wp_die( -1, 403 );
+		}
+
 		$order_id = absint( $_POST['order_id'] );
 		$order    = wc_get_order( $order_id );
-		$version  = WC_Amazon_Payments_Advanced::get_order_version( $order_id );
-		$id       = isset( $_POST['amazon_id'] ) ? wc_clean( $_POST['amazon_id'] ) : '';
-		$action   = sanitize_title( $_POST['amazon_action'] );
+		if ( ! ( $order instanceof \WC_Order ) ) {
+			wp_die( -1, 404 );
+		}
+
+		$version = WC_Amazon_Payments_Advanced::get_order_version( $order_id );
+		$id      = isset( $_POST['amazon_id'] ) ? wc_clean( $_POST['amazon_id'] ) : '';
+		$action  = sanitize_title( $_POST['amazon_action'] );
 
 		do_action( 'wc_amazon_do_order_action', $order, $id, $action, $version );
 
@@ -57,6 +65,10 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 		}
 
 		check_admin_referer( 'amazon_order_action', 'security' );
+
+		if ( ! current_user_can( 'edit_shop_orders' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to edit this order.', 'woocommerce-gateway-amazon-payments-advanced' ), 403 );
+		}
 
 		$order_id = WC_Amazon_Payments_Advanced_Utils::get_edit_order_id();
 		if ( ! $order_id ) {
