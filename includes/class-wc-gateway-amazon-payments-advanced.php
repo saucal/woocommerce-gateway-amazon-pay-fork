@@ -3117,6 +3117,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 			if ( ! wp_verify_nonce( $nonce_value, 'woocommerce-pay' ) ) {
 				self::send_ajax_failure_response();
+				return;
 			}
 
 			ob_start();
@@ -3127,6 +3128,11 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			$order     = wc_get_order( $order_id );
 
 			if ( $order_id === $order->get_id() && hash_equals( $order->get_order_key(), $order_key ) && $order->needs_payment() ) {
+
+				// The same checks as WooCommerce's own pay form: who may pay this order, and guest email verification.
+				if ( ! current_user_can( 'pay_for_order', $order_id ) || self::guest_should_verify_email( $order_id ) ) {
+					return;
+				}
 
 				do_action( 'woocommerce_before_pay_action', $order );
 
@@ -3195,6 +3201,25 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			}
 			self::send_ajax_failure_response();
 		}
+	}
+
+	/**
+	 * Whether a guest has to verify the order's email before paying it, as WooCommerce's own pay form asks.
+	 *
+	 * Only from WooCommerce 11.3.1, which remembers a guest who verified the email on the order-pay page, so the pay
+	 * request that follows goes through. Earlier versions do not, and their own pay form does not check it either.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool
+	 */
+	protected static function guest_should_verify_email( $order_id ) {
+		$users = '\Automattic\WooCommerce\Internal\Utilities\Users';
+
+		if ( ! defined( 'WC_VERSION' ) || version_compare( WC_VERSION, '11.3.1', '<' ) || ! method_exists( $users, 'should_user_verify_order_email' ) ) {
+			return false;
+		}
+
+		return (bool) $users::should_user_verify_order_email( $order_id, null, 'order-pay' );
 	}
 
 	/**
