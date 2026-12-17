@@ -285,7 +285,7 @@ class WC_Gateway_Amazon_Payments_Advanced_Subscriptions {
 
 		$cart_contains_subscription      = WC_Subscriptions_Cart::cart_contains_subscription();
 		$cart_contains_renewal           = wcs_cart_contains_renewal();
-		$change_payment_for_subscription = isset( $_GET['change_payment_method'] ) && wcs_is_subscription( absint( $_GET['change_payment_method'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$change_payment_for_subscription = isset( $_GET['change_payment_method'] ) && wcs_is_subscription( absint( $_GET['change_payment_method'] ) ) && current_user_can( 'edit_shop_subscription_payment_method', absint( $_GET['change_payment_method'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 
 		if ( ! $cart_contains_renewal && ! $cart_contains_subscription && ! $change_payment_for_subscription ) {
 			return $payload;
