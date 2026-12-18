@@ -64,6 +64,7 @@ class WC_Gateway_Amazon_Payments_Advanced_Subscriptions {
 			add_filter( 'woocommerce_amazon_pa_processed_order', array( $this, 'copy_meta_to_sub' ), 10, 2 );
 			add_filter( 'wcs_renewal_order_meta', array( $this, 'copy_meta_from_sub' ), 10, 3 );
 			add_filter( 'woocommerce_subscriptions_update_payment_via_pay_shortcode', array( $this, 'maybe_not_update_payment_method' ), 10, 3 );
+			add_filter( 'woocommerce_amazon_pa_return_order_needs_payment', array( $this, 'complete_payment_method_change_on_return' ), 10, 2 );
 		}
 
 		do_action( 'woocommerce_amazon_pa_subscriptions_init', $version );
@@ -772,6 +773,29 @@ class WC_Gateway_Amazon_Payments_Advanced_Subscriptions {
 			return false;
 		}
 		return $update;
+	}
+
+	/**
+	 * Let the return from Amazon complete the checkout session of a subscription whose owner is changing its payment
+	 * method. Such a subscription does not need payment, so it would otherwise skip the completion.
+	 *
+	 * @param  bool     $needs_payment Whether the order needs payment.
+	 * @param  WC_Order $order         The order returning from Amazon.
+	 * @return bool
+	 */
+	public function complete_payment_method_change_on_return( $needs_payment, $order ) {
+		if ( $needs_payment || ! is_a( $order, 'WC_Subscription' ) ) {
+			return $needs_payment;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$subscription_id = isset( $_GET['change_payment_method'] ) ? absint( $_GET['change_payment_method'] ) : 0;
+
+		if ( $subscription_id !== $order->get_id() ) {
+			return $needs_payment;
+		}
+
+		return current_user_can( 'edit_shop_subscription_payment_method', $subscription_id );
 	}
 
 	/**

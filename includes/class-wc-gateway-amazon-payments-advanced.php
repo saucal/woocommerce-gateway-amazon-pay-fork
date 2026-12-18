@@ -1719,7 +1719,13 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			return;
 		}
 
-		if ( ! $order->needs_payment() ) {
+		/**
+		 * Filters whether the order returning from Amazon still has to complete its checkout session.
+		 *
+		 * @param bool     $needs_payment Whether the order needs payment.
+		 * @param WC_Order $order         The order returning from Amazon.
+		 */
+		if ( ! apply_filters( 'woocommerce_amazon_pa_return_order_needs_payment', $order->needs_payment(), $order ) ) {
 			wc_apa()->log( sprintf( 'Order #%d does not need payment. Skipping checkout session completion for %s.', $order_id, $checkout_session_id ) );
 			wp_safe_redirect( wc_apa()->get_gateway()->get_return_url( $order ) );
 			exit;
