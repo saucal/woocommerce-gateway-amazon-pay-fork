@@ -3116,7 +3116,13 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			$nonce_value = wc_get_var( $_REQUEST['woocommerce-pay-nonce'], wc_get_var( $_REQUEST['_wpnonce'], '' ) ); // @codingStandardsIgnoreLine.
 
 			if ( ! wp_verify_nonce( $nonce_value, 'woocommerce-pay' ) ) {
-				self::send_ajax_failure_response();
+				wp_send_json(
+					array(
+						'result' => 'failure',
+						'reload' => true,
+					)
+				);
+				return;
 			}
 
 			ob_start();
@@ -3126,7 +3132,18 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			$order_id  = absint( $wp->query_vars['order-pay'] );
 			$order     = wc_get_order( $order_id );
 
-			if ( $order_id === $order->get_id() && hash_equals( $order->get_order_key(), $order_key ) && $order->needs_payment() ) {
+			if ( $order instanceof WC_Order && $order_id === $order->get_id() && hash_equals( $order->get_order_key(), $order_key ) && $order->needs_payment() && ! $order->has_status( 'checkout-draft' ) ) {
+
+				// Same checks as WooCommerce's pay form.
+				if ( ! current_user_can( 'pay_for_order', $order_id ) || self::guest_should_verify_email( $order_id ) ) {
+					wp_send_json(
+						array(
+							'result' => 'failure',
+							'reload' => true,
+						)
+					);
+					return;
+				}
 
 				do_action( 'woocommerce_before_pay_action', $order );
 
@@ -3195,6 +3212,22 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			}
 			self::send_ajax_failure_response();
 		}
+	}
+
+	/**
+	 * Whether a guest must verify the order email before paying (WooCommerce 11.3.1+).
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool
+	 */
+	protected static function guest_should_verify_email( $order_id ) {
+		$users = '\Automattic\WooCommerce\Internal\Utilities\Users';
+
+		if ( ! defined( 'WC_VERSION' ) || version_compare( WC_VERSION, '11.3.1', '<' ) || ! method_exists( $users, 'should_user_verify_order_email' ) ) {
+			return false;
+		}
+
+		return (bool) $users::should_user_verify_order_email( $order_id, null, 'order-pay' );
 	}
 
 	/**
