@@ -1703,6 +1703,14 @@ class WC_Gateway_Amazon_Payments_Advanced_Legacy extends WC_Gateway_Amazon_Payme
 	public function ajax_get_order_reference() {
 		check_ajax_referer( 'order_reference_nonce', 'nonce' );
 
+		// Only the Login with Amazon widgets use this action.
+		if ( 'yes' !== ( $this->settings['enable_login_app'] ?? 'no' ) ) {
+			wp_send_json(
+				new WP_Error( 'amazon_get_order_reference_failed', __( 'Failed to get order reference data. Make sure you are logged in and trying to access a valid order reference owned by you.', 'woocommerce-gateway-amazon-payments-advanced' ) ),
+				400
+			);
+		}
+
 		if ( empty( $_POST['order_reference_id'] ) ) {
 			wp_send_json(
 				new WP_Error( 'amazon_missing_order_reference_id', __( 'Missing order reference ID.', 'woocommerce-gateway-amazon-payments-advanced' ) ),
