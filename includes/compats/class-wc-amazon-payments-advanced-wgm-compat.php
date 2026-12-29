@@ -73,7 +73,8 @@ class WC_Amazon_Payments_Advanced_WGM_Compat {
 	 * @return bool Returns true if WGM Session has Amazon reference ID
 	 */
 	public function has_amazon_reference_id() {
-		return WGM_Session::is_set( 'amazon_reference_id', 'first_checkout_post_array' );
+		return WGM_Session::is_set( 'amazon_reference_id', 'first_checkout_post_array' )
+			&& WC_Amazon_Payments_Advanced_API_Legacy::is_session_reference_id( $this->get_amazon_reference_id() );
 	}
 
 	/**

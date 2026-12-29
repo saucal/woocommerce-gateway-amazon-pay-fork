@@ -395,7 +395,79 @@ class WC_Amazon_Payments_Advanced_API_Legacy extends WC_Amazon_Payments_Advanced
 		}
 		//phpcs:enable WordPress.Security.NonceVerification
 
+		if ( ! empty( $reference_id ) && ! self::is_session_reference_id( $reference_id ) && ! self::reserve_reference_id( $reference_id ) ) {
+			$reference_id = '';
+		}
+
 		return self::check_session( 'amazon_reference_id', $reference_id );
+	}
+
+	/**
+	 * Check that a reference ID is the one in the current session.
+	 *
+	 * With the login app, Amazon checks the buyer's access token instead, so any reference ID is accepted here.
+	 *
+	 * @param string $reference_id Reference ID.
+	 *
+	 * @return bool
+	 */
+	public static function is_session_reference_id( $reference_id ) {
+		$settings = self::get_settings();
+		if ( 'yes' === ( $settings['enable_login_app'] ?? 'no' ) ) {
+			return true;
+		}
+
+		return function_exists( 'WC' ) && is_a( WC()->session, 'WC_Session' ) && ! empty( $reference_id ) && WC()->session->get( 'amazon_reference_id' ) === $reference_id;
+	}
+
+	/**
+	 * Reserve a reference ID for the current session, when the buyer comes back from Amazon with it.
+	 *
+	 * Only a draft that no other session has reserved can be reserved.
+	 *
+	 * @param string $reference_id Reference ID.
+	 *
+	 * @return bool
+	 */
+	private static function reserve_reference_id( $reference_id ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['amazon_payments_advanced'] ) || ! is_string( $reference_id ) || ! function_exists( 'WC' ) || ! is_a( WC()->session, 'WC_Session' ) ) {
+			return false;
+		}
+
+		$transient = 'wc_apa_reference_' . md5( strtoupper( $reference_id ) );
+		if ( get_transient( $transient ) ) {
+			return false;
+		}
+
+		$response = self::request(
+			array(
+				'Action'                 => 'GetOrderReferenceDetails',
+				'AmazonOrderReferenceId' => $reference_id,
+			)
+		);
+
+		// @codingStandardsIgnoreStart
+		if ( is_wp_error( $response ) || ! isset( $response->GetOrderReferenceDetailsResult->OrderReferenceDetails->OrderReferenceStatus->State ) ) {
+			return false;
+		}
+		$state = (string) $response->GetOrderReferenceDetailsResult->OrderReferenceDetails->OrderReferenceStatus->State;
+		// @codingStandardsIgnoreEnd
+
+		if ( 'Draft' !== $state ) {
+			return false;
+		}
+
+		// Amazon cancels a draft that is not confirmed in 3 hours.
+		set_transient( $transient, 1, DAY_IN_SECONDS );
+		WC()->session->set( 'amazon_reference_id', $reference_id );
+
+		// The pay for order page can be opened without a cart, so without a session cookie.
+		if ( is_callable( array( WC()->session, 'set_customer_session_cookie' ) ) ) {
+			WC()->session->set_customer_session_cookie( true );
+		}
+
+		return true;
 	}
 
 	/**
