@@ -448,6 +448,10 @@ class WC_Amazon_Payments_Advanced_Admin {
 	public function ajax_dismiss_review_prompt() {
 		check_ajax_referer( 'amazon_pay_dismiss_review_prompt', 'nonce' );
 
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( -1, 403 );
+		}
+
 		$anniversary_date = get_option( 'amazon_payments_advanced_enabled_anniversary_date' );
 
 		// Start from the stored anniversary date.
@@ -486,8 +490,13 @@ class WC_Amazon_Payments_Advanced_Admin {
 	 */
 	public function ajax_dismiss_notice() {
 		check_ajax_referer( 'amazon_pay_dismiss_notice', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( -1, 403 );
+		}
+
 		foreach ( $this->get_admin_notices() as $notice ) {
-			if ( isset( $_POST['dismiss_action'] ) && $notice['dismiss_action'] === $_POST['dismiss_action'] ) {
+			if ( ( $notice['is_dismissable'] ?? false ) && isset( $_POST['dismiss_action'] ) && $notice['dismiss_action'] === $_POST['dismiss_action'] ) {
 				update_option( $notice['dismiss_action'], 'no' );
 				break;
 			}
