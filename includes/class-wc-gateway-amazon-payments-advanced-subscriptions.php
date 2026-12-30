@@ -64,7 +64,7 @@ class WC_Gateway_Amazon_Payments_Advanced_Subscriptions {
 			add_filter( 'woocommerce_amazon_pa_processed_order', array( $this, 'copy_meta_to_sub' ), 10, 2 );
 			add_filter( 'wcs_renewal_order_meta', array( $this, 'copy_meta_from_sub' ), 10, 3 );
 			add_filter( 'woocommerce_subscriptions_update_payment_via_pay_shortcode', array( $this, 'maybe_not_update_payment_method' ), 10, 3 );
-			add_filter( 'woocommerce_amazon_pa_return_order_needs_payment', array( $this, 'complete_payment_method_change_on_return' ), 10, 2 );
+			add_filter( 'woocommerce_amazon_pa_return_order_needs_payment', array( $this, 'payment_method_change_needs_completion' ), 10, 2 );
 		}
 
 		do_action( 'woocommerce_amazon_pa_subscriptions_init', $version );
@@ -783,7 +783,7 @@ class WC_Gateway_Amazon_Payments_Advanced_Subscriptions {
 	 * @param  WC_Order $order         The order returning from Amazon.
 	 * @return bool
 	 */
-	public function complete_payment_method_change_on_return( $needs_payment, $order ) {
+	public function payment_method_change_needs_completion( $needs_payment, $order ) {
 		if ( $needs_payment || ! is_a( $order, 'WC_Subscription' ) ) {
 			return $needs_payment;
 		}
