@@ -1719,7 +1719,13 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			return;
 		}
 
-		if ( ! $order->needs_payment() ) {
+		/**
+		 * Filters whether the order returning from Amazon still has to complete its checkout session.
+		 *
+		 * @param bool     $needs_payment Whether the order needs payment.
+		 * @param WC_Order $order         The order returning from Amazon.
+		 */
+		if ( ! apply_filters( 'woocommerce_amazon_pa_return_order_needs_payment', $order->needs_payment(), $order ) ) {
 			wc_apa()->log( sprintf( 'Order #%d does not need payment. Skipping checkout session completion for %s.', $order_id, $checkout_session_id ) );
 			wp_safe_redirect( wc_apa()->get_gateway()->get_return_url( $order ) );
 			exit;
@@ -3461,32 +3467,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		return $payload;
-	}
-
-	/**
-	 * Maybe get JP region code.
-	 *
-	 * @param string $shipping_state The shipping state.
-	 *
-	 * @return string
-	 */
-	public static function maybe_get_jp_region_code( $shipping_state ) {
-
-		static $formatted_states;
-
-		if ( isset( $formatted_states[ $shipping_state ] ) ) {
-			return $formatted_states[ $shipping_state ];
-		}
-
-		$formatted_states[ $shipping_state ] = $shipping_state;
-
-		foreach ( self::JP_REGION_CODE_MAP as $region_code => $region ) {
-			if ( is_array( $region ) && in_array( $shipping_state, $region, true ) ) {
-				$formatted_states[ $shipping_state ] = $region_code;
-			}
-		}
-
-		return $formatted_states[ $shipping_state ];
 	}
 
 	/**
